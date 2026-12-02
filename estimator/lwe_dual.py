@@ -585,27 +585,38 @@ class MATZOV:
         """
         Theorem 7.6
 
+        The number of dual vectors ``N`` is computed for the sieve dimension ``β'`` reported by the
+        cost model::
+
+            >>> from estimator import *
+            >>> from estimator.lwe_dual import MATZOV
+            >>> params = schemes.Kyber512.normalize()
+            >>> cost = MATZOV.cost(386, params, p=5, k_fft=50)
+            >>> cost
+            rop: ≈2^139.4, red: ≈2^139.3, guess: ≈2^135.9, β: 386, p: 5, ζ: 0, t: 50, β': 390, N: ≈2^80.6, m: 512
+            >>> cost["N"] == MATZOV.Nf(params, 512, 386, cost["beta_"], 0, 50, 5)
+            True
+
         """
 
         if m is None:
             m = params.n
 
         k_lat = params.n - k_fft - k_enum  # p.15
+        d = k_lat + m
 
-        # We assume here that β_sieve ≈ β
-        N = cls.Nf(
-            params,
-            m,
-            beta,
-            beta_sieve if beta_sieve else beta,
-            k_enum,
-            k_fft,
-            p,
-        )
-
-        rho, T_sample, _, beta_sieve = red_cost_model.short_vectors(
-            beta, N=N, d=k_lat + m, sieve_dim=beta_sieve
-        )
+        # The cost model picks the dimension β' of the sieve that outputs the dual vectors and the
+        # number N of dual vectors required depends on β', so we iterate until both agree. Cost
+        # models that do not sieve report β' = 2, cf. ``ReductionCost.short_vectors``. For those
+        # we assume β_sieve ≈ β in N.
+        beta_ = red_cost_model.short_vectors(beta, d=d, sieve_dim=beta_sieve)[3]
+        for _ in range(5):
+            sieve_dim = beta_ if beta_ > 2 else (beta_sieve if beta_sieve else beta)
+            N = cls.Nf(params, m, beta, sieve_dim, k_enum, k_fft, p)
+            rho, T_sample, _, beta_ = red_cost_model.short_vectors(beta, N=N, d=d, sieve_dim=beta_sieve)
+            if beta_ == sieve_dim or beta_ <= 2:
+                break
+        beta_sieve = beta_
 
         H = cls.Hf(params.Xs)
 
