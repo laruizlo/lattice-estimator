@@ -19,7 +19,8 @@ class SISParameters:
 
     def __post_init__(self, **kwds):
         if not self.m:
-            #: Set m to be the minimum required for a solution to exist.
+            #: Set m to 2⋅⌈n⋅log_b(q)⌉, twice the minimum required for a solution to exist, where
+            #: b = 2⋅length_bound + 1 for the infinity norm and b = 2 otherwise.
             if self.norm == oo:
                 self.m = 2 * ceil(self.n * log(self.q, (2 * self.length_bound + 1)))
             else:
