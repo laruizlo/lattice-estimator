@@ -111,13 +111,22 @@ class CodedBKW:
         cost["ell"] = ell
 
         secret_bounds = params.Xs.bounds
+        # probability that a secret coordinate lies within the bounds used for guessing
+        guess_probability = 1
         if params.Xs.is_Gaussian_like and params.Xs.mean == 0:
-            secret_bounds = (
-                max(secret_bounds[0], -3 * params.Xs.stddev),
-                min(secret_bounds[1], 3 * params.Xs.stddev),
-            )
+            # guess in [-B, B] for B = ⌊3σ⌋, on each side where the bound of the secret is not tighter
+            B = floor(3 * params.Xs.stddev)
+            tail_probability = (1 - erf(B / (sqrt(2) * params.Xs.stddev))) / 2
+            lower, upper = secret_bounds
+            if lower < -B:
+                lower = -B
+                guess_probability -= tail_probability
+            if upper > B:
+                upper = B
+                guess_probability -= tail_probability
+            secret_bounds = (lower, upper)
 
-        # base of the table size.
+        # base of the table size: number of values of a secret coordinate.
         zeta = secret_bounds[1] - secret_bounds[0] + 1
 
         t1 = CodedBKW.t1(params, ell, t2, b, ntest)
@@ -190,19 +199,20 @@ class CodedBKW:
         assert C2 >= 0
 
         # Equation (10)
-        C3 = M * ntop * (2 * zeta + 1) ** ntop
+        C3 = M * ntop * zeta**ntop
         assert C3 >= 0
 
         # Equation (11)
         C4_ = 4 * M * ntest
-        C4 = C4_ + (2 * zeta + 1) ** ntop * (
+        C4 = C4_ + zeta**ntop * (
             cfft * ZZ(params.q ** (ell + 1)) * (ell + 1) * log(params.q, 2) + params.q ** (ell + 1)
         )
         assert C4 >= 0
 
-        C = (C0 + C1 + C2 + C3 + C4) / (
-            erf(zeta / sqrt(2 * params.Xe.stddev)) ** ntop
-        )  # TODO don't ignore success probability
+        # all guessed coordinates lie within the bounds with this probability
+        probability = guess_probability**ntop
+        # TODO don't ignore success probability
+        C = (C0 + C1 + C2 + C3 + C4) / probability if probability > 0 else oo
         try:
             cost["rop"] = float(C)
         except TypeError:
@@ -296,6 +306,12 @@ class CodedBKW:
 
             >>> LWE.coded_bkw(LWE.Parameters(n=8, q=2**128, Xs=ND.UniformMod(2**128), Xe=ND.UniformMod(2**124)))
             rop: ≈2^392.6, m: ≈2^384.0, mem: ≈2^385.0, b: 3, t1: 2, t2: 0, ℓ: 2, #cod: 0, #top: 0, #test: 2, ...
+
+            >>> LWE.coded_bkw(schemes.Kyber512.updated(m=oo))
+            rop: ≈2^162.8, m: ≈2^149.4, mem: ≈2^144.9, b: 12, t1: 6, t2: 16, ℓ: 11, #cod: 383, #top: 3, #test: 54, ...
+
+            >>> LWE.coded_bkw(LWE.Parameters(n=128, q=3329, Xs=ND.DiscreteGaussian(0.3), Xe=ND.DiscreteGaussian(0.3)))
+            rop: ≈2^48.8, m: ≈2^38.6, mem: ≈2^39.6, b: 3, t1: 9, t2: 13, ℓ: 2, #cod: 90, #top: 0, #test: 12, ...
 
         .. note :: See also [C:KirFou15]_.
 
