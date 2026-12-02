@@ -597,10 +597,15 @@ class MATZOV:
             >>> cost["N"] == MATZOV.Nf(params, 512, 386, cost["beta_"], 0, 50, 5)
             True
 
+        If ``m`` is not given, the smaller of `n` and the number of samples available is used::
+
+            >>> MATZOV.cost(386, params.updated(m=384), p=5, k_fft=50)
+            rop: ≈2^146.9, red: ≈2^146.9, guess: ≈2^135.9, β: 386, p: 5, ζ: 0, t: 50, β': 389, N: ≈2^88.7, m: 384
+
         """
 
         if m is None:
-            m = params.n
+            m = min(params.n, params.m)
 
         k_lat = params.n - k_fft - k_enum  # p.15
         d = k_lat + m
@@ -643,6 +648,96 @@ class MATZOV:
         cost.register_impermanent({"β'": False, "ζ": False, "t": False}, rop=True, p=False, N=False)
         return cost
 
+    @staticmethod
+    def mf(params, beta, k_lat):
+        """
+        Number of samples for which the dual vectors found with block size `β` are shortest, as in
+        [INDOCRYPT:EspJouKha20]_. The result ignores the number of samples available and may be
+        smaller than one.
+
+        :param params: LWE parameters
+        :param beta: Block size used for BKZ reduction
+        :param k_lat: Dimension of the part of the secret that is handled by lattice reduction
+
+        EXAMPLE::
+
+            >>> from estimator import *
+            >>> from estimator.lwe_dual import MATZOV
+            >>> MATZOV.mf(schemes.Kyber512.normalize(), 386, 462)
+            498
+
+        """
+        c = RR(params.Xs.stddev * params.q / params.Xe.stddev)
+        return ceil(sqrt(k_lat * max(log(c), 0) / log(deltaf(beta)))) - k_lat
+
+    @classmethod
+    def optimize_blocksize(
+        cls,
+        params,
+        p=2,
+        k_enum=0,
+        k_fft=0,
+        red_cost_model=red_cost_model_default,
+        log_level=5,
+    ):
+        """
+        Optimizes the cost of the attack over the block size β and the number of samples m.
+
+        The block size is optimized with m set to the output of ``mf``, restricted to the samples
+        available. For `n < 2^{15}`, this is followed by a search over all m up to the number of
+        samples available, and at most `2n`, for the block size found. In both steps m is at least
+        `β - k_{lat}`, so that β does not exceed the lattice dimension `m + k_{lat}`.
+
+        :param params: LWE parameters
+        :param p: FFT modulus
+        :param k_enum: Guessing dimension
+        :param k_fft: FFT dimension
+        :param red_cost_model: How to cost lattice reduction
+
+        .. note :: This function assumes that the instance is normalized. p, k_enum and k_fft are
+            fixed.
+
+        EXAMPLES::
+
+            >>> from estimator import *
+            >>> from estimator.lwe_dual import MATZOV
+            >>> params = schemes.Kyber512.normalize()
+            >>> MATZOV.optimize_blocksize(params, p=5, k_fft=50)
+            rop: ≈2^139.4, red: ≈2^139.2, guess: ≈2^135.9, β: 386, p: 5, ζ: 0, t: 50, β': 390, N: ≈2^80.6, m: 481
+            >>> MATZOV.optimize_blocksize(params.updated(m=384), p=5, k_fft=50)
+            rop: ≈2^141.5, red: ≈2^141.5, guess: ≈2^135.9, β: 396, p: 5, ζ: 0, t: 50, β': 397, N: ≈2^82.3, m: 380
+            >>> MATZOV.optimize_blocksize(params.updated(m=256), p=5, k_fft=50)
+            rop: ≈2^154.2, red: ≈2^154.2, guess: ≈2^135.9, β: 444, p: 5, ζ: 0, t: 50, β': 440, N: ≈2^91.1, m: 256
+
+        """
+        k_lat = params.n - k_fft - k_enum  # p.15
+        f = partial(cls.cost, params=params, p=p, k_enum=k_enum, k_fft=k_fft, red_cost_model=red_cost_model)
+
+        # we search over at most 2n samples, for large n we rely on ``mf`` alone
+        search_m = params.n < 2**15
+        m_max = min(params.m, 2 * params.n) if search_m else params.m
+
+        precision = 1
+        max_beta = max(min(m_max + k_lat, max_beta_global), 40 + precision)
+        with local_minimum(40, max_beta, precision=precision, log_level=log_level) as it:
+            for beta in it:
+                m_min = min(max(1, beta - k_lat), m_max)
+                m = max(m_min, min(m_max, cls.mf(params, beta, k_lat)))
+                it.update(f(beta, m=m))
+            cost = it.y
+
+        if search_m:
+            # ``mf`` minimizes the length of the dual vectors only, the cost of producing them
+            # also depends on m
+            beta = cost["beta"]
+            m_min = min(max(1, beta - k_lat), m_max)
+            with local_minimum(m_min, m_max + 1, suppress_bounds_warning=True, log_level=log_level) as it:
+                for m in it:
+                    it.update(f(beta, m=m))
+                cost = min(cost, it.y)
+
+        return cost
+
     def __call__(
         self,
         params: LWEParameters,
@@ -667,6 +762,20 @@ class MATZOV:
         - ``ζ``: Number of guessed coordinates.
         - ``t``: Number of coordinates in FFT part mod `p`.
         - ``d``: Lattice dimension.
+        - ``m``: Number of LWE samples used, at most the number of samples available.
+
+        EXAMPLES::
+
+            >>> from estimator import *
+            >>> from estimator.lwe_dual import matzov
+            >>> params = LWE.Parameters(n=64, q=2**16, Xs=ND.Binary, Xe=ND.DiscreteGaussian(3.2))
+            >>> matzov(params)
+            rop: ≈2^38.8, red: ≈2^38.6, guess: ≈2^35.5, β: 41, p: 2, ζ: 0, t: 20, β': 50, N: 1273.014, m: 16
+
+        The number of samples used does not exceed the number of samples available::
+
+            >>> matzov(params.updated(m=8))
+            rop: ≈2^40.1, red: ≈2^40.1, guess: ≈2^20.9, β: 44, p: 2, ζ: 0, t: 0, β': 55, N: ≈2^11.4, m: 8
 
         """
         params = params.normalize()
@@ -681,26 +790,21 @@ class MATZOV:
         ):
             for k_enum in early_abort_range(0, params.n, 10, patience=3):
                 for k_fft in early_abort_range(0, params.n - k_enum[0], 10, patience=3):
-                    precision = 1
-                    max_beta = max(min(params.m - k_enum[0] - k_fft[0], max_beta_global), 40 + precision)
-                    with local_minimum(40, max_beta, precision=precision, log_level=log_level + 4) as it:
-                        for beta in it:
-                            cost = self.cost(
-                                beta,
-                                params,
-                                p=p[0],
-                                k_enum=k_enum[0],
-                                k_fft=k_fft[0],
-                                red_cost_model=red_cost_model,
-                            )
-                            it.update(cost)
-                        if Logging.enabled("dual", log_level + 3):
-                            Logging.log(
-                                "dual",
-                                log_level + 3,
-                                f"t: {k_fft[0]}, {repr(it.y)}",
-                            )
-                        k_fft[1].update(it.y)
+                    cost = self.optimize_blocksize(
+                        params,
+                        p=p[0],
+                        k_enum=k_enum[0],
+                        k_fft=k_fft[0],
+                        red_cost_model=red_cost_model,
+                        log_level=log_level + 4,
+                    )
+                    if Logging.enabled("dual", log_level + 3):
+                        Logging.log(
+                            "dual",
+                            log_level + 3,
+                            f"t: {k_fft[0]}, {repr(cost)}",
+                        )
+                    k_fft[1].update(cost)
                 if Logging.enabled("dual", log_level + 2):
                     Logging.log("dual", log_level + 2, f"ζ: {k_enum[0]}, {repr(k_fft[1].y)}")
                 k_enum[1].update(k_fft[1].y)
