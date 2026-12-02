@@ -141,6 +141,47 @@ class guess_composition:
         return solve(self.f, params, log_level, **kwds)
 
 
+def required_samples(sigma, log_candidates, probability, c=8):
+    """
+    Number of samples required to identify the correct guess among `T` candidates with the
+    given probability, when the samples of the correct guess follow a Gaussian distribution with
+    standard deviation `σ` modulo 1 and the samples of every other guess are uniform modulo 1.
+
+    This evaluates `c ⋅ exp(4π²σ²) ⋅ (ln(T) - ln(ln(1/p)))`, which is `c ⋅ exp(4π²σ²) ⋅ ln(1/f)`
+    for the per-candidate failure probability `f = ln(1/p)/T`, for which `(1-f)^T ≈ p`.
+
+    - ``c=8`` is Eq. (19) of [INDOCRYPT:EspJouKha20]_. The distinguisher compares the mean of
+      `exp(2πi⋅x)` over `N` samples against a threshold and, by Hoeffding's inequality, fails with
+      probability at most `exp(-exp(-4π²σ²)⋅N/8)` (Lemma 3.3 there).
+
+    - ``c=4`` follows from the analysis in Section 5.2 of [MATZOV22]_, which treats the real part
+      of the sum of `exp(2πi⋅x)` as normally distributed with variance `D_arg ≈ 1/2` per sample.
+      Theorem 5.9 there requires `D ≥ D_eq ⋅ D_round ⋅ D_arg ⋅ D_fpfn(µ)` samples for failure
+      probability `µ`, with `D_eq = exp(4π²σ²)` and
+      `D_fpfn(µ) = (Φ^{-1}(1 - µ/(2T)) + Φ^{-1}(1 - µ/2))² ≤ 8⋅ln(T/µ)`,
+      so that `D_eq ⋅ D_arg ⋅ D_fpfn(µ) ≤ 4 ⋅ exp(4π²σ²) ⋅ ln(T/µ)`, where
+      `ln(T/µ) ≈ ln(T) - ln(ln(1/p))` for `µ = 1 - p`.
+
+    :param sigma: Standard deviation of the error divided by the modulus.
+    :param log_candidates: Natural logarithm of the number of candidates `T`.
+    :param probability: The targeted success probability `p`.
+    :param c: Constant factor of the distinguisher, see above.
+
+    EXAMPLE::
+
+        >>> from sage.all import log
+        >>> from estimator.lwe_guess import required_samples
+        >>> required_samples(0.1, log(2.0**64), 0.99)
+        581.2967...
+        >>> required_samples(0.1, log(2.0**64), 0.99, c=4)
+        290.6483...
+        >>> required_samples(0.5, log(2.0**64), 0.99)
+        7.5728...e6
+
+    """
+    return RR(c * exp(4 * pi * pi * sigma * sigma) * (log_candidates - log(log(1 / probability))))
+
+
 class ExhaustiveSearch:
     def __call__(self, params: LWEParameters, success_probability=0.99, quantum: bool = False):
         """
@@ -185,11 +226,10 @@ class ExhaustiveSearch:
         if quantum is True:
             size = size.sqrt()
 
-        # set m according to [ia.cr/2020/515]
+        # set m according to [ia.cr/2020/515]: the constant 8 is that of Eq. (19) there, which
+        # follows from Hoeffding's inequality (Lemma 3.3)
         sigma = params.Xe.stddev / params.q
-        m_required = RR(
-            8 * exp(4 * pi * pi * sigma * sigma) * (log(size) - log(log(1 / probability)))
-        )
+        m_required = required_samples(sigma, log(size), probability, c=8)
 
         if params.m < m_required:
             raise InsufficientSamplesError(

@@ -19,7 +19,7 @@ from .io import Logging
 from .conf import red_cost_model as red_cost_model_default, mitm_opt as mitm_opt_default, max_beta as max_beta_global
 from .errors import OutOfBoundsError, InsufficientSamplesError
 from .nd import DiscreteGaussian, SparseTernary
-from .lwe_guess import exhaustive_search, mitm, distinguish
+from .lwe_guess import exhaustive_search, mitm, distinguish, required_samples
 
 
 class DualHybrid:
@@ -229,12 +229,11 @@ class DualHybrid:
 
         # Here, assume the Independence Heuristic, cf. [ia.cr/2023/302].
         # The minimal number of short dual vectors that is required to distinguish the correct
-        # guess with probability at least `probability`:
-        m_required = RR(
-            4
-            * exp(4 * pi * pi * sigma * sigma)
-            * (log(size_fft * size) - log(log(1 / probability)))
-        )
+        # guess with probability at least `probability`. The constant 4 corresponds to scoring a
+        # guess by the real part of the FFT output, which has variance ≈ 1/2 per dual vector
+        # (D_arg in [MATZOV22, §5.2, Theorem 5.9]). The constant 8 of [ia.cr/2020/515, Eq. (19)]
+        # bounds the failure probability by Hoeffding's inequality instead, cf. `required_samples`.
+        m_required = required_samples(sigma, log(size_fft * size), probability, c=4)
 
         if params.m < m_required:
             raise InsufficientSamplesError(
