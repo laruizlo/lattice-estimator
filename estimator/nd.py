@@ -324,7 +324,9 @@ class DiscreteGaussian(NoiseDistribution):
 
             >>> from estimator import *
             >>> ND.DiscreteGaussian(1.0, n=128).support_size(0.99)
-            2.68643790357272e174
+            2.70451445360647e133
+            >>> ND.DiscreteGaussian(3.0, n=1).support_size(0.9)
+            31.0795392955720
         """
         # We will treat this noise distribution as bounded with failure probability `1 - fraction`.
         n = len(self)
@@ -334,8 +336,9 @@ class DiscreteGaussian(NoiseDistribution):
         if p**n < fraction:
             raise NotImplementedError(f"TODO(DiscreteGaussian.support_size): raise t. {RR(p ** n)}, {n}, {fraction}")
 
+        # Per coordinate, count the integers in [-t⋅s, t⋅s] for Gaussian width parameter s.
         b = 2 * t * sigmaf(self.stddev) + 1
-        return RR(2.0 * b + 1) ** n
+        return RR(b) ** n
 
 
 def DiscreteGaussianAlpha(alpha, q, mean=0, n=None):
