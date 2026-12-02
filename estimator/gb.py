@@ -83,13 +83,23 @@ class AroraGB:
         :param success_probability: target success probability
         :param omega: linear algebra constant.
 
+        EXAMPLE::
+
+            >>> from estimator import *
+            >>> from estimator.gb import AroraGB
+            >>> params = LWE.Parameters(n=64, q=7681, Xs=ND.UniformMod(3), Xe=ND.UniformMod(7), m=2**50)
+            >>> AroraGB.cost_bounded(params, omega=2)
+            rop: ≈2^60.6, dreg: 7, mem: ≈2^60.6, t: 3, m: ≈2^30.3
+            >>> AroraGB.cost_bounded(params, omega=3)
+            rop: ≈2^90.9, dreg: 7, mem: ≈2^60.6, t: 3, m: ≈2^30.3
+
         """
         d = params.Xe.bounds[1] - params.Xe.bounds[0] + 1
         dn = cls.equations_for_secret(params)
 
         m = min(params.m, params.n**d)
 
-        cost = gb_cost(params.n, [(d, m)] + dn)
+        cost = gb_cost(params.n, [(d, m)] + dn, omega=omega)
         cost["t"] = (d - 1) // 2
         if cost["dreg"] < oo and binomial(params.n + cost["dreg"], cost["dreg"]) < params.m:
             cost["m"] = binomial(params.n + cost["dreg"], cost["dreg"])
