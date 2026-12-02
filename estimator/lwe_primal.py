@@ -7,6 +7,7 @@ See :ref:`LWE Primal Attacks` for an introduction what is available.
 """
 
 from functools import partial
+import warnings
 
 from sage.all import oo, ceil, exp, sqrt, log, RR, cached_function
 from .reduction import delta as deltaf
@@ -400,7 +401,8 @@ class PrimalHybrid:
         - svp_cost: the cost of the CVP call when we use this β, according to babai=True/False.
         - eta: the projection dimension.
         - babai_probability: the probability the Babai lift in the CVP subroutine succeeds.
-        - mitm_probability: the probability a mitm speedup succeeds. If mitm=False, returns 1.
+        - mitm_probability: the probability a mitm speedup succeeds. If mitm=False, zeta=0 or babai=False,
+          returns 1.
 
         TESTS:
 
@@ -497,7 +499,8 @@ class PrimalHybrid:
             if babai:
                 mitm_probability = mitm_babai_probability(r, params.Xe.stddev)
             else:
-                # TODO: the probability in this case needs to be analysed
+                # TODO: the probability in this case needs to be analysed, it is assumed to be 1 for now.
+                # PrimalHybrid.__call__ warns when the estimate it returns relies on this assumption.
                 mitm_probability = 1
         else:
             mitm_probability = 1
@@ -763,6 +766,10 @@ class PrimalHybrid:
         - When ζ ≠ 0 and ``babai=False`` this function estimates the hybrid attack as given in
           [SAC:AlbCurWun19]_
 
+        .. note :: When ``mitm=True``, ``babai=False`` and ζ > 0, the success probability of the MITM step is
+           not modelled: it is assumed to be 1. The estimate is then a lower bound on the cost of the attack,
+           and a ``UserWarning`` is emitted.
+
         EXAMPLES::
 
             >>> from estimator import *
@@ -773,7 +780,11 @@ class PrimalHybrid:
             >>> LWE.primal_hybrid(params, mitm=False, babai=True)
             rop: ≈2^88.2, red: ≈2^87.3, svp: ≈2^87.1, β: 119, η: 2, ζ: 304, |S|: ≈2^45.9, d: 401, prob: ≈2^-21.6, ↻...
 
-            >>> LWE.primal_hybrid(params, mitm=True, babai=False)
+            >>> import warnings
+            >>> with warnings.catch_warnings():
+            ...     # silence the warning described in the note above
+            ...     warnings.simplefilter("ignore")
+            ...     LWE.primal_hybrid(params, mitm=True, babai=False)
             rop: ≈2^72.0, red: ≈2^70.7, svp: ≈2^71.3, β: 106, η: 18, ζ: 320, |S|: ≈2^82.8, d: 374, prob: 0.002, ↻: 1...
 
             >>> LWE.primal_hybrid(params, mitm=True, babai=True)
@@ -877,6 +888,14 @@ class PrimalHybrid:
 
         cost["tag"] = tag
         cost["problem"] = params
+
+        if mitm and not babai and cost.get("zeta", 0) > 0:
+            # beta_params sets mitm_probability = 1 in this case; for ζ = 0 there is no MITM step.
+            warnings.warn(
+                "The success probability of the MITM step is not modelled for mitm=True, babai=False "
+                "(it is assumed to be 1); the estimate is a lower bound on the cost of the attack.",
+                stacklevel=2,
+            )
 
         if tag == "bdd":
             for k in ("|S|", "prob", "repetitions", "zeta"):
