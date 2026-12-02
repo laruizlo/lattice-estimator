@@ -361,6 +361,10 @@ class NTRUPrimalHybrid(PrimalHybrid):
         - When ζ ≠ 0 and ``babai=False`` this function estimates the hybrid attack as given in
           [SAC:AlbCurWun19]_
 
+        .. note :: When ``mitm=True``, ``babai=False`` and ζ > 0, the success probability of the MITM step is
+           not modelled: it is assumed to be 1. The estimate is then a lower bound on the cost of the attack,
+           and a ``UserWarning`` is emitted.
+
         EXAMPLES::
 
             >>> from estimator import *
@@ -371,7 +375,11 @@ class NTRUPrimalHybrid(PrimalHybrid):
             >>> NTRU.primal_hybrid(params, mitm=False, babai=True)
             rop: ≈2^87.6, red: ≈2^86.7, svp: ≈2^86.4, β: 119, η: 2, ζ: 298, |S|: ≈2^45.8, d: 405, prob: ≈2^-21.1, ↻:...
 
-            >>> NTRU.primal_hybrid(params, mitm=True, babai=False)
+            >>> import warnings
+            >>> with warnings.catch_warnings():
+            ...     # silence the warning described in the note above
+            ...     warnings.simplefilter("ignore")
+            ...     NTRU.primal_hybrid(params, mitm=True, babai=False)
             rop: ≈2^71.2, red: ≈2^69.9, svp: ≈2^70.4, β: 105, η: 18, ζ: 311, |S|: ≈2^82.3, d: 380, prob: 0.003, ↻: 1...
 
             >>> NTRU.primal_hybrid(params, mitm=True, babai=True)

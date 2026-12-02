@@ -42,7 +42,7 @@ class Estimate:
 
             >>> from estimator import *
             >>> _ = SIS.estimate.rough(schemes.Dilithium2_MSIS_WkUnf)
-            lattice  :: rop: ≈2^123.5, red: ≈2^123.5, sieve: ≈2^-332.2, β: 423, η: 423, ζ: 1, d: 2303, ...
+            lattice  :: rop: ≈2^123.5, red: ≈2^123.5, β: 423, η: 423, ζ: 1, d: 2303, prob: 1, ↻: 1, tag: infinity
 
             >>> _ = SIS.estimate.rough(schemes.Dilithium2_MSIS_WkUnf, quiet=True)
 

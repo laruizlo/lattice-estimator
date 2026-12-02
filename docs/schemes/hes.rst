@@ -7,14 +7,14 @@ Import a selection of parameters used in applications of Homomorphic Encryption,
     >>> from estimator import *
     >>> from estimator.schemes import TFHErs_LWE
     >>> LWE.dual_hybrid(TFHErs_LWE)
-    rop: ≈2^134.6, red: ≈2^134.6, guess: ≈2^128.5, β: 365, p: 2, ζ: 20, t: 80, β': 374, N: ≈2^76.3, m: 918
+    rop: ≈2^132.9, red: ≈2^132.8, guess: ≈2^128.5, β: 359, p: 2, ζ: 20, t: 80, β': 368, N: ≈2^75.9, m: 760
 
 ::
 
     >>> from estimator import *
     >>> from estimator.schemes import TFHErs_RLWE
     >>> LWE.dual_hybrid(TFHErs_RLWE)
-    rop: ≈2^134.8, red: ≈2^134.7, guess: ≈2^128.0, β: 360, p: 2, ζ: 0, t: 110, β': 375, N: ≈2^77.3, m: ≈2^11.0
+    rop: ≈2^134.0, red: ≈2^134.0, guess: ≈2^128.0, β: 358, p: 2, ζ: 0, t: 110, β': 372, N: ≈2^77.1, m: 1891
 
 ::
 

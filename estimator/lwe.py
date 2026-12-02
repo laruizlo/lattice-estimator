@@ -120,8 +120,8 @@ class Estimate:
             bkw                  :: rop: ≈2^178.8, m: ≈2^166.8, mem: ≈2^167.8, b: 14, t1: 0, t2: 16, ℓ: 13, #cod: 448...
             usvp                 :: rop: ≈2^143.8, red: ≈2^143.8, δ: 1.003941, β: 406, d: 998, tag: usvp
             bdd                  :: rop: ≈2^140.2, red: ≈2^139.1, svp: ≈2^139.3, β: 389, η: 422, d: 1005, tag: bdd
-            dual                 :: rop: ≈2^149.9, mem: ≈2^97.1, m: 512, β: 424, d: 1024, ↻: 1, tag: dual
-            dual_hybrid          :: rop: ≈2^139.7, red: ≈2^139.5, guess: ≈2^135.9, β: 387, p: 5, ζ: 0, t: 50, β': 391...
+            dual                 :: rop: ≈2^149.6, mem: ≈2^96.9, m: 512, β: 423, d: 1024, ↻: 1, tag: dual
+            dual_hybrid          :: rop: ≈2^139.4, red: ≈2^139.2, guess: ≈2^135.9, β: 386, p: 5, ζ: 0, t: 50, β': 390...
 
             >>> _ = LWE.estimate(schemes.Kyber512, quiet=True)
 

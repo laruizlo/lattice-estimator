@@ -376,9 +376,9 @@ class DualHybrid:
             >>> dual_hybrid(params)
             rop: ≈2^102.9, mem: ≈2^99.5, m: 932, β: 248, d: 1911, ↻: 1, ζ: 45, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^129.8, mem: ≈2^128.0, m: 1140, k: 121, ↻: 1, β: 345, d: 2015, ζ: 149, tag: dual_mitm_hybrid
+            rop: ≈2^120.9, mem: ≈2^117.9, m: 1078, k: 111, ↻: 1, β: 314, d: 1964, ζ: 138, tag: dual_mitm_hybrid
             >>> dual_hybrid(params, mitm_optimization="numerical")
-            rop: ≈2^128.5, m: 1141, k: 1, mem: ≈2^131.0, ↻: 1, β: 344, d: 2040, ζ: 125, tag: dual_mitm_hybrid
+            rop: ≈2^120.9, m: 1079, k: 107, mem: ≈2^114.8, ↻: 1, β: 314, d: 1978, ζ: 125, tag: dual_mitm_hybrid
 
             >>> params = params.updated(Xs=ND.SparseTernary(32))
             >>> LWE.dual(params)
@@ -386,7 +386,7 @@ class DualHybrid:
             >>> dual_hybrid(params)
             rop: ≈2^91.3, mem: ≈2^77.0, m: 709, β: 167, d: 1454, ↻: ≈2^11.2, ζ: 279, h1: 8, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^98.5, mem: ≈2^78.6, m: 738, k: 287, ↻: ≈2^19.4, β: 184, d: 1288, ζ: 474, h1: 17, tag: dual_mitm_...
+            rop: ≈2^94.3, mem: ≈2^74.6, m: 713, k: 274, ↻: ≈2^18.8, β: 171, d: 1285, ζ: 452, h1: 16, tag: dual_mitm_...
 
             >>> params = params.updated(Xs=ND.CenteredBinomial(8))
             >>> LWE.dual(params)
@@ -394,15 +394,15 @@ class DualHybrid:
             >>> dual_hybrid(params)
             rop: ≈2^113.3, mem: ≈2^102.8, m: 1093, β: 287, d: 2107, ↻: 1, ζ: 10, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^155.0, mem: ≈2^150.3, m: 1410, k: 35, ↻: 1, β: 436, d: 2399, ζ: 35, tag: dual_mitm_hybrid
+            rop: ≈2^142.8, mem: ≈2^137.9, m: 1324, k: 32, ↻: 1, β: 392, d: 2316, ζ: 32, tag: dual_mitm_hybrid
 
             >>> params = params.updated(Xs=ND.DiscreteGaussian(3.0))
             >>> LWE.dual(params)
             rop: ≈2^116.2, mem: ≈2^73.0, m: 1138, β: 297, d: 2162, ↻: 1, tag: dual
             >>> dual_hybrid(params)
-            rop: ≈2^115.9, mem: ≈2^100.1, m: 1135, β: 296, d: 2153, ↻: 1, ζ: 6, tag: dual_hybrid
+            rop: ≈2^115.6, mem: ≈2^108.2, m: 1132, β: 295, d: 2147, ↻: 1, ζ: 9, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^160.3, mem: ≈2^150.8, m: 1472, k: 24, ↻: 1, β: 455, d: 2472, ζ: 24, tag: dual_mitm_hybrid
+            rop: ≈2^146.6, mem: ≈2^141.0, m: 1375, k: 27, ↻: 1, β: 406, d: 2372, ζ: 27, tag: dual_mitm_hybrid
 
             >>> dual_hybrid(schemes.NTRUHPS2048509Enc)
             rop: ≈2^136.0, mem: ≈2^127.1, m: 434, β: 356, d: 903, ↻: 33, ζ: 39, h1: 19, tag: dual_hybrid
