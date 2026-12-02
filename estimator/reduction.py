@@ -545,7 +545,6 @@ class CheNgu12(ReductionCost):
             >>> dim = [100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250]
             >>> nodes = [39.0, 44.0, 49.0, 54.0, 60.0, 66.0, 72.0, 78.0, 84.0, 96.0 ]
             >>> nodes += [ 99.0, 105.0, 111.0, 120.0, 127.0, 134.0]  # couldn't use \\ breaks stuff
-            >>> times = [c + log(200,2).n() for c in nodes]
             >>> T = list(zip(dim, nodes))
             >>> var("a,b,c,beta")
             (a, b, c, beta)
@@ -555,8 +554,10 @@ class CheNgu12(ReductionCost):
             beta |--> 0.2701...*beta*log(beta) - 1.0192...*beta + 16.10...
 
         The estimation 2^(0.18728 β⋅log_2(β) - 1.019⋅β + 16.10) is of the number of enumeration
-        nodes, hence we need to multiply by the number of cycles to process one node. This cost per
-        node is typically estimated as 64.
+        nodes. Since 0.18728/ln(2) ≈ 0.270188, this is the same as
+        2^(0.270188 β⋅ln(β) - 1.019⋅β + 16.10), which is the form used in the code below. To obtain a
+        cost in cycles, we need to multiply by the number of cycles to process one node. This
+        function uses 100 cycles per node, i.e. it adds log_2(100) ≈ 6.64 to the exponent.
 
         EXAMPLE::
 
@@ -667,7 +668,7 @@ class ADPS16(ReductionCost):
 
         c = {
             "classical": 0.2920,
-            "quantum": 0.2650,  # paper writes 0.262 but this isn't right, see above
+            "quantum": 0.2650,  # quantum sieving exponent log_2(13/9)/2 ≈ 0.2653, cf. [PhD:Laarhoven15]_
             "paranoid": 0.2075,
         }
 
