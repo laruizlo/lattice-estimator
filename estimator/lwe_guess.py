@@ -310,8 +310,9 @@ class MITM:
         with local_minimum(a, b, smallerf=lambda x, best: x[1] <= best[1]) as it:
             for m in it:
                 # for search we effectively build a second table and for each entry, we expect
-                # 2^( m * 4 * B / q) = 2^(delta * m) table look ups + a l_oo computation (costing m)
-                # for every hit in the table (which has probability T/2^m)
+                # 2^(m * nd_rng / q) = 2^(delta * m) table look ups, where nd_rng is the number of
+                # values an error coordinate takes (2 * B + 1 for errors in [-B, B]), + a l_oo
+                # computation (costing m) for every hit in the table (which has probability T/2^m)
                 cost = (m, size_sea * (2 * m + 2 ** (delta * m) * (1 + size_tab * m / 2**m)))
                 it.update(cost)
             m, cost_search = it.y
