@@ -143,8 +143,11 @@ class DualHybrid:
 
         delta = deltaf(beta)
 
-        # only care about the scaling factor and don't know d yet -> use 2 * beta as dummy d
-        rho = red_cost_model.short_vectors(beta=beta, d=2 * beta)[0]
+        # The number of samples m_ picked by the dual reduction does not depend on the scaling
+        # factor ρ, so we first read off m_ and then compute ρ for the lattice dimension d.
+        _, m_ = DualHybrid.dual_reduce(delta, params, zeta, h1, t=t, log_level=log_level + 1)
+        d = m_ + params.n - zeta
+        rho = red_cost_model.short_vectors(beta=beta, d=d)[0]
 
         params_slv, m_ = DualHybrid.dual_reduce(
             delta, params, zeta, h1, rho, t, log_level=log_level + 1
@@ -161,7 +164,6 @@ class DualHybrid:
         if cost["rop"] == oo or cost["m"] == oo:
             return cost
 
-        d = m_ + params.n - zeta
         _, cost_red, N, sieve_dim = red_cost_model.short_vectors(beta, d, cost["m"])
         if Logging.enabled("dual", log_level + 2):
             Logging.log("dual", log_level + 2, f"red: {Cost(rop=cost_red)!r}")
@@ -370,55 +372,55 @@ class DualHybrid:
             >>> from estimator.lwe_dual import dual_hybrid
             >>> params = LWE.Parameters(n=1024, q = 2**32, Xs=ND.Binary, Xe=ND.DiscreteGaussian(3.0))
             >>> LWE.dual(params)
-            rop: ≈2^107.0, mem: ≈2^66.4, m: 970, β: 264, d: 1994, ↻: 1, tag: dual
+            rop: ≈2^106.7, mem: ≈2^66.2, m: 968, β: 263, d: 1992, ↻: 1, tag: dual
             >>> dual_hybrid(params)
-            rop: ≈2^103.2, mem: ≈2^97.4, m: 937, β: 250, d: 1919, ↻: 1, ζ: 42, tag: dual_hybrid
+            rop: ≈2^102.9, mem: ≈2^99.5, m: 932, β: 248, d: 1911, ↻: 1, ζ: 45, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^130.1, mem: ≈2^127.0, m: 1144, k: 120, ↻: 1, β: 347, d: 2024, ζ: 144, tag: dual_mitm_hybrid
+            rop: ≈2^129.8, mem: ≈2^128.0, m: 1140, k: 121, ↻: 1, β: 345, d: 2015, ζ: 149, tag: dual_mitm_hybrid
             >>> dual_hybrid(params, mitm_optimization="numerical")
-            rop: ≈2^129.0, m: 1145, k: 1, mem: ≈2^131.0, ↻: 1, β: 346, d: 2044, ζ: 125, tag: dual_mitm_hybrid
+            rop: ≈2^128.5, m: 1141, k: 1, mem: ≈2^131.0, ↻: 1, β: 344, d: 2040, ζ: 125, tag: dual_mitm_hybrid
 
             >>> params = params.updated(Xs=ND.SparseTernary(32))
             >>> LWE.dual(params)
-            rop: ≈2^103.4, mem: ≈2^63.9, m: 904, β: 251, d: 1928, ↻: 1, tag: dual
+            rop: ≈2^103.1, mem: ≈2^63.7, m: 902, β: 250, d: 1926, ↻: 1, tag: dual
             >>> dual_hybrid(params)
-            rop: ≈2^91.6, mem: ≈2^77.2, m: 711, β: 168, d: 1456, ↻: ≈2^11.2, ζ: 279, h1: 8, tag: dual_hybrid
+            rop: ≈2^91.3, mem: ≈2^77.0, m: 709, β: 167, d: 1454, ↻: ≈2^11.2, ζ: 279, h1: 8, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^98.7, mem: ≈2^78.6, m: 737, k: 288, ↻: ≈2^19.6, β: 184, d: 1284, ζ: 477, h1: 17, tag: dual_mitm_...
+            rop: ≈2^98.5, mem: ≈2^78.6, m: 738, k: 287, ↻: ≈2^19.4, β: 184, d: 1288, ζ: 474, h1: 17, tag: dual_mitm_...
 
             >>> params = params.updated(Xs=ND.CenteredBinomial(8))
             >>> LWE.dual(params)
-            rop: ≈2^114.5, mem: ≈2^71.8, m: 1103, β: 291, d: 2127, ↻: 1, tag: dual
+            rop: ≈2^113.9, mem: ≈2^71.3, m: 1099, β: 289, d: 2123, ↻: 1, tag: dual
             >>> dual_hybrid(params)
-            rop: ≈2^113.6, mem: ≈2^103.5, m: 1096, β: 288, d: 2110, ↻: 1, ζ: 10, tag: dual_hybrid
+            rop: ≈2^113.3, mem: ≈2^102.8, m: 1093, β: 287, d: 2107, ↻: 1, ζ: 10, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^155.5, mem: ≈2^146.2, m: 1414, k: 34, ↻: 1, β: 438, d: 2404, ζ: 34, tag: dual_mitm_hybrid
+            rop: ≈2^155.0, mem: ≈2^150.3, m: 1410, k: 35, ↻: 1, β: 436, d: 2399, ζ: 35, tag: dual_mitm_hybrid
 
             >>> params = params.updated(Xs=ND.DiscreteGaussian(3.0))
             >>> LWE.dual(params)
-            rop: ≈2^116.6, mem: ≈2^73.2, m: 1142, β: 299, d: 2166, ↻: 1, tag: dual
+            rop: ≈2^116.2, mem: ≈2^73.0, m: 1138, β: 297, d: 2162, ↻: 1, tag: dual
             >>> dual_hybrid(params)
-            rop: ≈2^116.2, mem: ≈2^105.8, m: 1137, β: 297, d: 2154, ↻: 1, ζ: 7, tag: dual_hybrid
+            rop: ≈2^115.9, mem: ≈2^100.1, m: 1135, β: 296, d: 2153, ↻: 1, ζ: 6, tag: dual_hybrid
             >>> dual_hybrid(params, mitm_optimization=True)
-            rop: ≈2^160.7, mem: ≈2^156.8, m: 1473, k: 25, ↻: 1, β: 456, d: 2472, ζ: 25, tag: dual_mitm_hybrid
+            rop: ≈2^160.3, mem: ≈2^150.8, m: 1472, k: 24, ↻: 1, β: 455, d: 2472, ζ: 24, tag: dual_mitm_hybrid
 
             >>> dual_hybrid(schemes.NTRUHPS2048509Enc)
-            rop: ≈2^136.2, mem: ≈2^127.8, m: 434, β: 356, d: 902, ↻: 35, ζ: 40, h1: 19, tag: dual_hybrid
+            rop: ≈2^136.0, mem: ≈2^127.1, m: 434, β: 356, d: 903, ↻: 33, ζ: 39, h1: 19, tag: dual_hybrid
 
             >>> LWE.dual(schemes.CHHS_4096_67)
-            rop: ≈2^206.8, mem: ≈2^137.5, m: ≈2^11.8, β: 616, d: 7779, ↻: 1, tag: dual
+            rop: ≈2^206.5, mem: ≈2^137.3, m: ≈2^11.8, β: 615, d: 7774, ↻: 1, tag: dual
 
             >>> dual_hybrid(schemes.Kyber512, red_cost_model=RC.GJ21)
-            rop: ≈2^151.4, mem: ≈2^145.8, m: 512, β: 406, d: 1002, ↻: 1, ζ: 22, tag: dual_hybrid
+            rop: ≈2^151.4, mem: ≈2^148.1, m: 512, β: 405, d: 1001, ↻: 1, ζ: 23, tag: dual_hybrid
 
             # small n examples (Issue #178)
             >>> params = LWE.Parameters(n=8, q=2**128, Xs=ND.UniformMod(2**128), Xe=ND.UniformMod(2**124))
             >>> LWE.dual(params)
-            rop: ≈2^105.9, mem: ≈2^65.6, m: 371, β: 275, d: 379, ↻: 1, tag: dual
+            rop: ≈2^106.7, mem: ≈2^66.2, m: 372, β: 278, d: 380, ↻: 1, tag: dual
             >>> dual_hybrid(params)
-            rop: ≈2^104.5, mem: ≈2^64.5, m: 363, β: 270, d: 371, ↻: 1, ζ: 0, tag: dual_hybrid
+            rop: ≈2^105.0, mem: ≈2^65.0, m: 364, β: 272, d: 372, ↻: 1, ζ: 0, tag: dual_hybrid
             >>> dual_hybrid(params, fft=True)
-            rop: ≈2^103.7, mem: ≈2^64.1, m: 361, t: 7, β: 267, d: 369, ↻: 1, ζ: 0, tag: dual_hybrid
+            rop: ≈2^104.5, mem: ≈2^64.5, m: 363, t: 7, β: 270, d: 371, ↻: 1, ζ: 0, tag: dual_hybrid
         """
 
         Cost.register_impermanent(
