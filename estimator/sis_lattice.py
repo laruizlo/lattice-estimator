@@ -183,7 +183,9 @@ class SISLattice:
         ret = Cost()
         ret["rop"] = cost_red
         ret["red"] = bkz_cost["rop"]
-        ret["sieve"] = max(cost_red - bkz_cost["rop"], 1e-100)  # Ensuring non-zero cost here
+        # cost of producing the short vectors beyond that of lattice reduction, if any
+        if cost_red > bkz_cost["rop"]:
+            ret["sieve"] = cost_red - bkz_cost["rop"]
         ret["beta"] = beta
         ret["eta"] = sieve_dim
         ret["zeta"] = zeta
@@ -282,6 +284,8 @@ class SISLattice:
 
         - ``rop``: Total number of word operations (≈ CPU cycles).
         - ``red``: Number of word operations in lattice reduction.
+        - ``sieve``: Number of word operations for producing short vectors in addition to lattice reduction.
+          This entry is omitted when the cost model charges nothing beyond lattice reduction.
         - ``δ``: Root-Hermite factor targeted by lattice reduction.
         - ``β``: BKZ block size.
         - ``η``: Dimension of the final Sieving call to generate short vectors.
@@ -314,6 +318,9 @@ class SISLattice:
 
             >>> SIS.lattice(params_inf, red_shape_model="cn11")
             rop: ≈2^74.7, red: ≈2^73.6, sieve: ≈2^73.8, β: 158, η: 172, ζ: 136, d: 358, prob: 1, ↻: 1, tag: infinity
+
+            >>> SIS.lattice(params_inf, red_shape_model="lgsa", red_cost_model=RC.ADPS16)
+            rop: ≈2^44.7, red: ≈2^44.7, β: 153, η: 153, ζ: 0, d: 494, prob: 1, ↻: 1, tag: infinity
 
             >>> SIS.lattice(params_inf.updated(length_bound=1, m=None), red_shape_model="cn11")
             rop: ≈2^333.2, red: ≈2^332.2, sieve: ≈2^332.3, β: 803, η: 784, ζ: 0, d: 1570, prob: ≈2^-75.1, ...
