@@ -126,16 +126,12 @@ class Estimate:
             >>> _ = NTRU.estimate(schemes.NTRUHPS2048509Enc, deny_list=("dsd",))
             usvp                 :: rop: ≈2^134.5, red: ≈2^134.5, δ: 1.004179, β: 373, d: 923, tag: usvp
             bdd                  :: rop: ≈2^130.8, red: ≈2^129.8, svp: ≈2^129.8, β: 356, η: 389, d: 917, tag: bdd
-            bdd_hybrid           :: rop: ≈2^130.9, red: ≈2^129.9, svp: ≈2^129.8, β: 356, η: 389, ζ: 0, |S|: 1, ...
-            bdd_mitm_hybrid      :: rop: ≈2^185.6, red: ≈2^183.6, svp: ≈2^185.1, β: 373, η: 2, ζ: 163, |S|: ≈2^232...
 
             >>> params = NTRU.Parameters(n=113, q=512, Xs=ND.UniformMod(3), Xe=ND.UniformMod(3))
             >>> _ = NTRU.estimate(params, catch_exceptions=False)
             usvp                 :: rop: ≈2^46.0, red: ≈2^46.0, δ: 1.011516, β: 59, d: 221, tag: usvp
             dsd                  :: rop: ≈2^37.8, red: ≈2^37.8, δ: 1.013310, β: 31, d: 226, tag: dsd
             bdd                  :: rop: ≈2^42.4, red: ≈2^40.9, svp: ≈2^41.7, β: 41, η: 70, d: 225, tag: bdd
-            bdd_hybrid           :: rop: ≈2^42.4, red: ≈2^40.9, svp: ≈2^41.7, β: 41, η: 70, ζ: 0, |S|: 1, d: 226, ...
-            bdd_mitm_hybrid      :: rop: ≈2^55.7, red: ≈2^54.4, svp: ≈2^55.1, β: 41, η: 2, ζ: 33, |S|: ≈2^52.3, ...
 
             >>> _ = NTRU.estimate(params, quiet=True)
 
@@ -189,7 +185,9 @@ class Estimate:
             result = res[algorithm]
             if result["rop"] == oo:
                 continue
-            if algorithm == "hybrid" and res["bdd"]["rop"] < result["rop"]:
+            if algorithm == "bdd_hybrid" and "bdd" in res and res["bdd"]["rop"] <= result["rop"]:
+                continue
+            if algorithm == "bdd_mitm_hybrid" and "bdd_hybrid" in res and res["bdd_hybrid"]["rop"] <= result["rop"]:
                 continue
             if algorithm == "dsd" and res["usvp"]["rop"] < result["rop"]:
                 continue
