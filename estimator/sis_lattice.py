@@ -7,6 +7,7 @@ See :ref:`SIS Lattice Attacks` for an introduction what is available.
 """
 
 from functools import partial
+from inspect import signature
 import warnings
 
 from sage.all import oo, sqrt, log, RR, floor, cached_function
@@ -27,6 +28,53 @@ class SISLattice:
     """
     Estimate cost of solving SIS via lattice reduction.
     """
+
+    @staticmethod
+    def _ignore_qary(ignore_qary, red_shape_model, stacklevel=3):
+        """
+        Return whether ``ignore_qary=True`` is passed on to the simulator for ``red_shape_model``.
+
+        If ``ignore_qary`` is set but the simulator has no parameter of that name, a warning is
+        issued and ``False`` is returned.
+
+        :param ignore_qary: Whether ignoring the q-ary structure was requested.
+        :param red_shape_model: How to model the shape of a reduced basis.
+        :param stacklevel: Stack level of the warning, by default the caller of the calling function.
+
+        TESTS::
+
+            >>> from estimator.sis_lattice import SISLattice
+            >>> from estimator.simulator import CN11
+            >>> [SISLattice._ignore_qary(True, model) for model in ("cn11", "cn11_nq", CN11)]
+            [True, True, True]
+            >>> SISLattice._ignore_qary(False, "cn11")
+            False
+            >>> import warnings
+            >>> with warnings.catch_warnings(record=True) as w:
+            ...     warnings.simplefilter("always")
+            ...     [SISLattice._ignore_qary(True, model) for model in ("gsa", "zgsa", "lgsa")]
+            [False, False, False]
+            >>> [str(w_.message) for w_ in w][0]
+            'ignore_qary is ignored for the reduction shape model GSA, which has no such parameter; ...'
+
+        """
+        if not ignore_qary:
+            return False
+
+        simulator = simulator_normalize(red_shape_model)
+        try:
+            supported = "ignore_qary" in signature(simulator).parameters
+        except (TypeError, ValueError):
+            supported = False
+
+        if not supported:
+            name = getattr(simulator, "__name__", repr(red_shape_model))
+            warnings.warn(
+                f"ignore_qary is ignored for the reduction shape model {name}, which has no such parameter; "
+                "the CN11 simulator supports it.",
+                stacklevel=stacklevel,
+            )
+        return supported
 
     @staticmethod
     def _solve_for_delta_euclidean(params, d):
@@ -115,6 +163,7 @@ class SISLattice:
         red_shape_model=red_shape_model_default,
         red_cost_model=red_cost_model_default,
         log_level=None,
+        ignore_qary: bool = False,
         **kwds,
     ):
         """
@@ -126,6 +175,8 @@ class SISLattice:
         :param success_probability: The success probability to target
         :param red_cost_model: How to cost lattice reduction
         :param red_shape_model: How to model the shape of a reduced basis.
+        :param ignore_qary: Ignore the q-ary structure of the lattice in the shape simulator (forget q vectors).
+            A warning is issued if the simulator has no such parameter.
 
         .. note :: This function assumes that the instance is normalized. It runs no optimization,
             it merely reports costs.
@@ -144,6 +195,8 @@ class SISLattice:
             return Cost(rop=oo, mem=oo)
 
         simulator = simulator_normalize(red_shape_model)
+        if SISLattice._ignore_qary(ignore_qary, red_shape_model):
+            simulator = partial(simulator, ignore_qary=True)
         r = simulator(d=d_, n=d_ - params.n, q=params.q, beta=beta, xi=1, tau=False)
 
         # Cost the sampling of short vectors.
@@ -226,13 +279,14 @@ class SISLattice:
         Ignored coordinates are set to 0 in the final SIS solution, so the dimension of the
         instance is treated as d-ζ.
         """
+        ignore_qary = self._ignore_qary(ignore_qary, red_shape_model)
+
         # step 0. establish baseline cost using worst case euclidean norm estimate
         # length_bound =1 makes sense when norm=∞, but we take logs and divide
-        # the shape model is ignored for euclidean estimates, so don't pass it on here
+        # the shape model and ignore_qary are ignored for euclidean estimates, so don't pass them on here
         params_baseline = params.updated(norm=2, length_bound=2 if params.length_bound == 1 else params.length_bound)
         baseline_cost = self(
             params_baseline,
-            ignore_qary=ignore_qary,
             red_cost_model=red_cost_model,
             log_level=log_level + 1,
             **kwds,
@@ -271,6 +325,7 @@ class SISLattice:
         red_shape_model=red_shape_model_default,
         red_cost_model=red_cost_model_default,
         log_level=1,
+        ignore_qary: bool = False,
         **kwds,
     ):
         """
@@ -278,6 +333,9 @@ class SISLattice:
 
         :param params: SIS parameters.
         :param zeta: Number of coefficients to set to 0 (ignore)
+        :param ignore_qary: Ignore the q-ary structure of the lattice in the shape simulator (forget q vectors).
+            This applies to infinity norm bounds with a simulator that has an ``ignore_qary`` parameter,
+            such as ``"CN11"``. Otherwise, a warning is issued and the flag has no effect.
         :return: A cost dictionary
 
         The returned cost dictionary has the following entries:
@@ -325,6 +383,24 @@ class SISLattice:
             >>> SIS.lattice(params_inf.updated(length_bound=1, m=None), red_shape_model="cn11")
             rop: ≈2^333.2, red: ≈2^332.2, sieve: ≈2^332.3, β: 803, η: 784, ζ: 0, d: 1570, prob: ≈2^-75.1, ...
 
+        With ``ignore_qary=True`` the shape simulator forgets the q-vectors, if it has such a parameter::
+
+            >>> SIS.lattice(params_inf, red_shape_model="cn11", zeta=0)
+            rop: ≈2^75.6, red: ≈2^74.6, sieve: ≈2^74.6, β: 159, η: 175, ζ: 0, d: 494, prob: 1, ↻: 1, tag: infinity
+
+            >>> SIS.lattice(params_inf, red_shape_model="cn11", zeta=0, ignore_qary=True)
+            rop: ≈2^79.7, red: ≈2^78.7, sieve: ≈2^78.8, β: 174, η: 189, ζ: 0, d: 494, prob: 1, ↻: 1, tag: infinity
+
+        Otherwise, a warning is issued and the flag has no effect::
+
+            >>> import warnings
+            >>> with warnings.catch_warnings(record=True) as w:
+            ...     warnings.simplefilter("always")
+            ...     SIS.lattice(params_inf, zeta=0, ignore_qary=True)
+            rop: ≈2^79.2, red: ≈2^78.2, sieve: ≈2^78.2, β: 172, η: 187, ζ: 0, d: 494, prob: 1, ↻: 1, tag: infinity
+            >>> [str(w_.message) for w_ in w]
+            ['ignore_qary is ignored for the reduction shape model GSA, which has no such parameter; ...']
+
         The success condition for euclidean norm bound is derived by determining the root hermite factor required for
         BKZ to produce the required output. For infinity norm bounds, the success conditions are derived using a
         probabilistic analysis. Vectors are assumed to be short as in [MATZOV22]_ P.18, or [Dilithium21]_ P.35.
@@ -344,6 +420,7 @@ class SISLattice:
             f = partial(
                 self.cost_zeta,
                 params=params,
+                ignore_qary=self._ignore_qary(ignore_qary, red_shape_model),
                 red_shape_model=red_shape_model,
                 red_cost_model=red_cost_model,
                 log_level=log_level + 1,
@@ -367,6 +444,12 @@ class SISLattice:
             if simulator_normalize(red_shape_model) is not simulator_normalize(red_shape_model_default):
                 warnings.warn(
                     "red_shape_model is ignored for Euclidean (norm=2) SIS estimates; "
+                    "reduction shape simulators apply only to infinity-norm attacks.",
+                    stacklevel=2,
+                )
+            if ignore_qary:
+                warnings.warn(
+                    "ignore_qary is ignored for Euclidean (norm=2) SIS estimates; "
                     "reduction shape simulators apply only to infinity-norm attacks.",
                     stacklevel=2,
                 )
